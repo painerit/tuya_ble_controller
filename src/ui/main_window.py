@@ -126,6 +126,12 @@ class MainWindow(QMainWindow):
         self._sync_widgets_from_state()
         self._refresh_preset_grid()
 
+        # Self-heal the autostart registry entry: on every launch with the
+        # setting on, re-register the *current* executable (venv python vs the
+        # packaged .exe), so the .exe "adopts" autostart automatically.
+        if self.state.autostart:
+            autostart.set_enabled(True)
+
         self.worker.start()
         self.worker.update_config(self.snapshot())
         QTimer.singleShot(150, lambda: self.worker.set_mode(self.state.mode))
