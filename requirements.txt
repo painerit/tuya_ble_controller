@@ -1,0 +1,20 @@
+PySide6>=6.6
+bleak>=0.22
+mss>=9.0
+numpy>=1.26
+python-dotenv>=1.0
+pytest>=8.0
+
+# Runtime deps of the vendored Tuya BLE V4 protocol fork (ShonP40/Tuya-BLE).
+# The fork is a Home Assistant component and is NOT pip-installable as a plain
+# package, so it is vendored under vendor/tuya_ble (with its LICENSE).
+bleak-retry-connector>=3.0
+pycryptodome>=3.20
+
+# The stock "tuya-ble" from PyPI does NOT support this device. The fork below
+# adds V4 (FUN_SENDER_DPS_V4) and the FD50 GATT channel. It cannot be installed
+# directly with pip (no setup.py/pyproject), so it is vendored instead. To fetch
+# it fresh anyway you would repackage it or add it as a git submodule:
+#   tuya_ble @ git+https://github.com/ShonP40/Tuya-BLE.git
+#
+# NOTE: qasync is intentionally NOT used and must never be added.

@@ -1,0 +1,36 @@
+# Secrets
+.env
+
+# Local runtime state (contains device/preset state)
+config/
+config/state.json
+config/user_presets.json
+
+# Virtual environment
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Tooling / editor
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.idea/
+*.log
+
+# PyInstaller generated spec (build via build_exe.py instead)
+*.spec
+
+# Coverage
+htmlcov/
+.coverage
+.coverage.*
