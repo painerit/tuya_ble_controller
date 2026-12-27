@@ -161,6 +161,25 @@ pytest
 
 ---
 
+## Сборка `.exe` и релиз
+
+Собрать standalone-исполняемый файл (нужен `pyinstaller`, ставится отдельно):
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install pyinstaller
+.\.venv\Scripts\python.exe build_exe.py
+```
+
+Результат: **`dist\TuyaBLEController.exe`** — один файл, без окна консоли.
+Рядом сборка кладёт `dist\.env.example`: скопируйте его в `dist\.env` и
+заполните своими данными (exe читает `.env` и хранит `config/` **рядом с
+собой**). Параметр `--autostart` в собранном exe регистрируется в реестре уже
+как путь к самому `.exe`.
+
+Готовый релиз с exe: [`v1.0.0`](https://github.com/painerit/tuya_ble_controller/releases).
+
+---
+
 ## Структура проекта
 
 ```text
@@ -170,9 +189,12 @@ tuya_ble_controller/
 ├── README.md
 ├── requirements.txt
 ├── main.py
+├── build_exe.py            # сборка TuyaBLEController.exe (PyInstaller)
+├── conftest.py
 ├── tests/
 │   ├── test_packets.py
-│   └── test_color_math.py
+│   ├── test_color_math.py
+│   └── test_reconnect.py
 ├── vendor/
 │   └── tuya_ble/           # форк ShonP40/Tuya-BLE (с LICENSE)
 └── src/
@@ -182,6 +204,7 @@ tuya_ble_controller/
     ├── autostart.py
     ├── protocol/
     │   ├── tuya_packets.py
+    │   ├── reconnect.py
     │   └── ble_worker.py
     ├── engine/
     │   ├── color_math.py
