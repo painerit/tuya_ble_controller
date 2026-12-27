@@ -726,7 +726,12 @@ class BleWorker(QObject):
         while True:
             cfg = self._cfg
             fps = max(1, int(cfg.get("ble_fps", 18)))
-            interval = 1.0 / fps
+            # Each ambilight/static frame writes one DP per zone, and a BLE
+            # link only sustains roughly ble_fps writes per second. Scale the
+            # tick so total writes stay <= ble_fps instead of zones*ble_fps;
+            # otherwise the queue backs up and the lamp lags ~1-2 s behind.
+            zones = int(cfg.get("zones", 2)) if (self._is_ambilight() or self._is_static()) else 1
+            interval = max(1, zones) / fps
             start = time.monotonic()
             # When the lamp is switched off, stop painting entirely: a paint
             # (DP 61/DP 51) turns the strip back on, so continuing to send it
