@@ -17,12 +17,37 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtCore import Qt  # noqa: E402
+from PySide6.QtNetwork import QLocalServer, QLocalSocket  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from src.config import PROJECT_ROOT, AppState, DeviceConfig  # noqa: E402
 from src.presets_manager import PresetManager  # noqa: E402
 from src.protocol.reconnect import STARTUP_WARMUP  # noqa: E402
 from src.ui.main_window import MainWindow  # noqa: E402
+
+# Name of the single-instance IPC endpoint.
+INSTANCE_KEY = "TuyaBLEController"
+
+
+def _acquire_single_instance() -> QLocalServer | None:
+    """Return a QLocalServer if we are the first instance, else None.
+
+    A second instance (e.g. the autostart copy plus a manual launch) would open
+    a second BLE scan and fight the connected one over the adapter, which shows
+    up as ambilight lag. So we allow only one.
+    """
+    socket = QLocalSocket()
+    socket.connectToServer(INSTANCE_KEY)
+    if socket.waitForConnected(300):
+        socket.write(b"show")
+        socket.flush()
+        socket.waitForBytesWritten(300)
+        socket.disconnectFromServer()
+        return None
+    QLocalServer.removeServer(INSTANCE_KEY)  # clear a stale endpoint
+    server = QLocalServer()
+    server.listen(INSTANCE_KEY)
+    return server
 
 
 def parse_args(argv):
@@ -76,7 +101,24 @@ def main(argv=None) -> int:
     startup_delay = STARTUP_WARMUP if args.autostart else 0.0
     minimized = args.minimized or args.autostart
 
+    # Only one instance may run: a second one would scan for BLE while the
+    # first holds the link, which degrades ambilight.
+    server = _acquire_single_instance()
+    if server is None:
+        logging.getLogger("app").info("another instance is already running; exiting")
+        return 0
+
     window = MainWindow(device_config, state, preset_manager, startup_delay=startup_delay)
+
+    def _on_second_instance() -> None:
+        conn = server.nextPendingConnection()
+        if conn is not None:
+            conn.disconnected.connect(conn.deleteLater)
+        window.showNormal()
+        window.raise_()
+        window.activateWindow()
+
+    server.newConnection.connect(_on_second_instance)
 
     missing = device_config.validate()
     logger = logging.getLogger("app")
