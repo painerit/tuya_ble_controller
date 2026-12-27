@@ -618,6 +618,12 @@ class BleWorker(QObject):
                 await self._send_raw_payload(self._device, build_power(cmd.on))
                 self._power_on = cmd.on
                 self.power_changed.emit(cmd.on)
+                if cmd.on:
+                    # Repaint the active mode right after switching back on.
+                    self._static_dirty = True
+                    self._scene_dirty = True
+                    self._last_hsv_top = None
+                    self._last_hsv_bottom = None
             else:
                 # Not ready: remember it, don't touch the socket.
                 self._gate.defer("power", cmd.on)
@@ -722,6 +728,12 @@ class BleWorker(QObject):
             fps = max(1, int(cfg.get("ble_fps", 18)))
             interval = 1.0 / fps
             start = time.monotonic()
+            # When the lamp is switched off, stop painting entirely: a paint
+            # (DP 61/DP 51) turns the strip back on, so continuing to send it
+            # made the "off" button flicker the light instead of turning it off.
+            if not self._want_power:
+                await asyncio.sleep(interval)
+                continue
             if self._is_ambilight():
                 await self._tick_ambilight(device, cfg)
             elif self._is_static():

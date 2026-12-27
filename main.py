@@ -17,9 +17,9 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from PySide6.QtCore import Qt  # noqa: E402
-from PySide6.QtWidgets import QApplication  # noqa: E402
+from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
-from src.config import AppState, DeviceConfig  # noqa: E402
+from src.config import PROJECT_ROOT, AppState, DeviceConfig  # noqa: E402
 from src.presets_manager import PresetManager  # noqa: E402
 from src.protocol.reconnect import STARTUP_WARMUP  # noqa: E402
 from src.ui.main_window import MainWindow  # noqa: E402
@@ -36,11 +36,28 @@ def parse_args(argv):
 
 
 def _setup_logging() -> None:
+    """Log to a file next to the app (works for the windowed .exe too)."""
+    log_dir = os.path.join(PROJECT_ROOT, "config")
+    try:
+        os.makedirs(log_dir, exist_ok=True)
+    except OSError:
+        log_dir = PROJECT_ROOT
+    handlers: list[logging.Handler] = [
+        logging.FileHandler(os.path.join(log_dir, "app.log"), encoding="utf-8"),
+    ]
+    if not getattr(sys, "frozen", False):
+        handlers.append(logging.StreamHandler(sys.stderr))
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s %(levelname)-7s %(name)s: %(message)s",
         datefmt="%H:%M:%S",
+        handlers=handlers,
     )
+
+    def _excepthook(exc_type, exc, tb):
+        logging.getLogger("app").error("uncaught exception",
+                                       exc_info=(exc_type, exc, tb))
+    sys.excepthook = _excepthook
 
 
 def main(argv=None) -> int:
@@ -62,12 +79,20 @@ def main(argv=None) -> int:
     window = MainWindow(device_config, state, preset_manager, startup_delay=startup_delay)
 
     missing = device_config.validate()
+    logger = logging.getLogger("app")
+    logger.info("app dir: %s", PROJECT_ROOT)
     if missing:
-        window.tray.message(
-            "Tuya BLE Controller",
-            "Не заданы параметры в .env: " + ", ".join(missing),
-            4000,
+        env_path = os.path.join(PROJECT_ROOT, ".env")
+        logger.warning("missing .env keys %s; expected file: %s", missing, env_path)
+        text = (
+            "Не заданы параметры в .env: " + ", ".join(missing) +
+            "\n\nСоздайте файл .env рядом с приложением:\n" + env_path +
+            "\n\n(скопируйте .env.example и заполните своими данными)"
         )
+        if not minimized:
+            QMessageBox.warning(window, "Tuya BLE Controller", text)
+        else:
+            window.tray.message("Tuya BLE Controller", text, 8000)
 
     if not minimized:
         screen = app.primaryScreen().availableGeometry()
