@@ -121,6 +121,11 @@ class CmdWake:
 
 
 @dataclass
+class CmdRefreshCapture:
+    pass
+
+
+@dataclass
 class CmdShutdown:
     pass
 
@@ -398,6 +403,10 @@ class BleWorker(QObject):
     def on_resume(self) -> None:
         self.post(CmdWake())
 
+    def refresh_capture(self) -> None:
+        """Re-enumerate monitors after a display hotplug (add/remove)."""
+        self.post(CmdRefreshCapture())
+
     # ------------------------------------------------------------------ #
     # Thread entrypoint
     # ------------------------------------------------------------------ #
@@ -653,6 +662,13 @@ class BleWorker(QObject):
             self._want_reconnect = True
             if self._exit_event is not None:
                 self._exit_event.set()
+        elif isinstance(cmd, CmdRefreshCapture):
+            # Monitors changed: drop the cached mss instance so the next grab
+            # re-enumerates the (now different) display layout.
+            try:
+                self._capture.reset()
+            except Exception as exc:  # noqa: BLE001
+                log.debug("capture reset failed: %s", exc)
 
     # ------------------------------------------------------------------ #
     # Session: capture + send loops

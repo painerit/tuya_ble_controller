@@ -38,6 +38,15 @@ class ScreenCapture:
         sct = self._ensure()
         return list(sct.monitors)
 
+    def reset(self) -> None:
+        """Drop the cached ``mss`` instance so monitors are re-enumerated.
+
+        ``mss`` caches the monitor layout when the instance is created, so a
+        monitor plugged/unplugged while the app runs stays invisible until the
+        instance is rebuilt. Call this on a display change.
+        """
+        self.close()
+
     def close(self) -> None:
         if self._sct is not None:
             try:

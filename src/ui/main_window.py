@@ -126,6 +126,9 @@ class MainWindow(QMainWindow):
         self._sync_widgets_from_state()
         self._refresh_preset_grid()
 
+        # Pick up monitors plugged/unplugged while the app is running.
+        self._watch_screens()
+
         # Self-heal the autostart registry entry: on every launch with the
         # setting on, re-register the *current* executable (venv python vs the
         # packaged .exe), so the .exe "adopts" autostart automatically.
@@ -646,6 +649,23 @@ class MainWindow(QMainWindow):
         if 0 <= self.state.monitor_index < self.monitor_combo.count():
             self.monitor_combo.setCurrentIndex(self.state.monitor_index)
         self.monitor_combo.blockSignals(False)
+
+    def _watch_screens(self) -> None:
+        """React to monitor hotplug (a monitor added/removed while running)."""
+        app = QApplication.instance()
+        if app is None:
+            return
+        app.screenAdded.connect(lambda _screen: self._on_screens_changed())
+        app.screenRemoved.connect(lambda _screen: self._on_screens_changed())
+
+    def _on_screens_changed(self) -> None:
+        # Small delay so Windows finishes re-enumerating the display layout
+        # before we read it, otherwise we can cache a half-updated set.
+        QTimer.singleShot(400, self._refresh_monitors)
+
+    def _refresh_monitors(self) -> None:
+        self._populate_monitors()
+        self.worker.refresh_capture()
 
     def _update_zone_buttons(self) -> None:
         mode = self.state.mode
